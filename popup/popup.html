@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>自律闸门</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <strong>自律闸门</strong>
+    <span id="state" class="pill">读取中…</span>
+  </header>
+
+  <section class="sites">
+    <div class="label">受管网站</div>
+    <div id="sites" class="value">—</div>
+  </section>
+
+  <section class="locks" id="locksSection" hidden>
+    <div class="label">封锁中</div>
+    <ul id="locks"></ul>
+  </section>
+
+  <section class="grants">
+    <div class="label">当前通行证</div>
+    <ul id="grants"><li class="empty">暂无（全部处于上锁状态）</li></ul>
+  </section>
+
+  <div class="actions">
+    <button id="lock" class="primary">立即上锁</button>
+    <button id="options">设置</button>
+  </div>
+  <p id="msg" class="msg" role="status" aria-live="polite"></p>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

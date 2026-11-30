@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "自律闸门 · Site Gate",
+  "version": "0.11.0",
+  "description": "访问指定网站前先手敲随机验证码，支持逆序、日语假名罗马音与访问频率封锁，减少无意识刷站。纯本地运行，不联网、不上传任何数据。",
+  "minimum_chrome_version": "102",
+  "permissions": [
+    "declarativeNetRequest",
+    "storage",
+    "alarms",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "*://*.bilibili.com/*"
+  ],
+  "optional_host_permissions": [
+    "*://*/*"
+  ],
+  "background": {
+    "service_worker": "background/sw.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "自律闸门",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "options/options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "challenge/challenge.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

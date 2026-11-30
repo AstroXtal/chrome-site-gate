@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自律闸门 · 验证码练习台</title>
+  <!-- 开发 / 评估用工具页：不参与扩展运行，不联网、不写任何存储。
+       复用验证页的真实 CSS、真实生成器（generateCode / generateKanaCode / rollInputMode）
+       和真实比对渲染（renderDiffView），所以在这里练手感和真正被闸门拦住时是同一套东西。
+       需要经 HTTP 打开（file:// 下 ES module 会被 CORS 拦住）：
+         python -m http.server 8781
+         http://127.0.0.1:8781/tools/long-code.html
+  -->
+  <link rel="stylesheet" href="../challenge/challenge.css">
+  <style>
+    body { display: block; padding: 28px 16px 60px; }
+    .card { margin: 0 auto 26px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 18px;
+      align-items: center;
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .controls label { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+    .controls input[type="number"], .controls select {
+      font: inherit;
+      color: var(--fg);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+    .controls input[type="number"] { width: 74px; }
+    .controls button { width: auto; padding: 8px 22px; }
+    .controls .grow { flex: 1; }
+    .stat { color: var(--muted); font-size: 12.5px; margin: 0 0 6px; }
+    .stat strong { color: var(--fg); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header class="head">
+      <div class="badge">练习台 · 不联网 · 不写存储</div>
+      <h1>验证码难度试手台</h1>
+      <p class="target">用真实生成器出码。可以在这里先把三种输入方式都试一遍，不必真的访问 10 次网站。</p>
+    </header>
+
+    <section class="controls">
+      <label>长度 <input id="length" type="number" min="8" max="512" step="1" value="30"></label>
+      <label>输入方式
+        <select id="mode">
+          <option value="random" selected>随机（34 / 33 / 33）</option>
+          <option value="normal">正常输入</option>
+          <option value="reverse">逆序输入</option>
+          <option value="kana">日语假名（罗马音输入）</option>
+        </select>
+      </label>
+      <label>Shift 交错 <input id="shiftChaos" type="number" min="0" max="1" step="0.05" value="0.65"></label>
+      <label>易混加权 <input id="confusableBoost" type="number" min="1" max="5" step="1" value="2"></label>
+      <label>汉字占比% <input id="kanjiShare" type="number" min="0" max="100" step="5" value="30"></label>
+      <label>日语条目数 <input id="kanaLength" type="number" min="8" max="128" step="1" value="45"></label>
+      <label><input id="requireAllClasses" type="checkbox" checked> 四类齐全</label>
+      <label><input id="allowPaste" type="checkbox"> 允许粘贴</label>
+      <span class="grow"></span>
+      <button id="roll" type="button">换一个</button>
+    </section>
+
+    <section class="code-panel">
+      <p class="mode-hint" id="modeHint" hidden></p>
+      <div class="code" id="code" tabindex="0" aria-label="需要输入的验证码">…</div>
+      <div class="code-meta">
+        <span id="lenLabel">— 位</span>
+        <span class="sep">·</span>
+        <span>对照输入，禁止粘贴与选中</span>
+      </div>
+    </section>
+
+    <p class="stat" id="stat"></p>
+
+    <form id="form" autocomplete="off" novalidate>
+      <textarea id="input" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off"
+                spellcheck="false" wrap="soft" placeholder="请对照上方逐字输入"></textarea>
+      <div class="counter"><span id="counter">已输入 0 / 0</span></div>
+      <button id="check" type="submit">检查（模拟提交）</button>
+      <div style="margin-top:8px"><button id="clear" type="button">清空重来</button></div>
+    </form>
+
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
+
+    <section class="diff-panel" id="diffPanel" hidden>
+      <div class="diff-head">
+        <strong>逐位比对</strong>
+        <span id="diffSummary" class="diff-summary"></span>
+        <button type="button" id="diffClose" class="ghost">关闭</button>
+      </div>
+      <p class="diff-note" id="diffNote">下面标出的是你敲错的字符与对应正确字符（练习台不会更换验证码）。</p>
+      <div class="diff-label">你输入的</div>
+      <div class="diff-row" id="diffTyped"></div>
+      <div class="diff-label">正确字符（只显示有出入的位置）</div>
+      <div class="diff-row" id="diffExpected"></div>
+    </section>
+
+    <details class="notes">
+      <summary>这个页面的意义</summary>
+      <ul>
+        <li>用的是<b>真实的</b>字符集、生成器和比对实现，不是另写一份，所以手感就是闸门里的手感。</li>
+        <li>三种输入方式都能在这里单独试：正常 / 逆序 / 日语假名，也可以选"随机"看分布。</li>
+        <li>逆序模式下验证码<b>照常正序显示</b>，你要从右往左敲；比对和提示都与验证页一致。</li>
+        <li>这里<b>不会</b>因为敲错而更换验证码，方便你反复定位自己到底会看错哪几个字符。</li>
+        <li>计时从你敲下第一个字符开始，到点"检查"为止，可以拿来对比不同难度参数。</li>
+        <li>假名模式<b>不需要日文输入法</b>：屏幕上显示假名，你输入罗马音（し→shi、ツ→tsu）。
+          si/shi、ti/chi、tu/tsu/hu 等常见拼法都接受，用输入法直接打假名也可以。</li>
+        <li>假名模式比的是<b>音</b>不是字形：し 和 シ 的罗马音都是 shi，所以平/片假名不区分（屏幕上仍混排，那是"看错字形"的难度来源）。</li>
+      </ul>
+    </details>
+
+    <p class="build">练习台 · 与扩展共用 shared/codegen.js 与 shared/diffview.js</p>
+  </main>
+
+  <script>
+    // 开发工具自己也得能报错：任何未捕获异常都写到 stat 行，免得只看到"页面没反应"。
+    window.addEventListener('error', (event) => {
+      const el = document.getElementById('stat');
+      if (!el) return;
+      el.textContent = '脚本错误：' + (event.message || '(未知)') +
+        (event.filename ? ' @ ' + event.filename.split('/').pop() + ':' + event.lineno : '');
+      el.style.color = '#d64545';
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      const el = document.getElementById('stat');
+      if (!el) return;
+      el.textContent = 'Promise 异常：' + ((event.reason && event.reason.message) || event.reason);
+      el.style.color = '#d64545';
+    });
+  </script>
+
+  <script type="module">
+    import {
+      generateCode, generateJapaneseCode, itemSounds, diffCode, codesMatch, normalizeInput,
+      isShifted, CONFUSABLE_CHARS, rollInputMode, expectedInputFor, INPUT_MODES, MODE_LABEL,
+      HIRAGANA, KATAKANA, KANA_CONFUSABLE,
+    } from '../shared/codegen.js';
+    import { joinSounds, romajiDiffSounds, romajiMatchesSounds, typedSoundCount } from '../shared/romaji.js';
+    import { renderDiffView, renderCodeItems } from '../shared/diffview.js';
+
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      length: $('length'), mode: $('mode'), shiftChaos: $('shiftChaos'), confusableBoost: $('confusableBoost'),
+      kanjiShare: $('kanjiShare'), kanaLength: $('kanaLength'),
+      requireAllClasses: $('requireAllClasses'), allowPaste: $('allowPaste'), roll: $('roll'),
+      modeHint: $('modeHint'), code: $('code'), lenLabel: $('lenLabel'), stat: $('stat'),
+      form: $('form'), input: $('input'), counter: $('counter'), clear: $('clear'),
+      msg: $('msg'), diffPanel: $('diffPanel'), diffSummary: $('diffSummary'),
+      diffTyped: $('diffTyped'), diffExpected: $('diffExpected'), diffClose: $('diffClose'),
+    };
+
+    let code = '';
+    let codeItems = null;
+    let expected = '';
+    let expectedSounds = [];
+    let inputMode = INPUT_MODES.normal;
+    let composing = false;
+    let startedAt = 0;
+
+    function roll() {
+      const picked = els.mode.value;
+      inputMode = picked === 'random'
+        ? rollInputMode({ kana: 33, reverse: 33 })
+        : picked;
+
+      const length = Number(els.length.value) || 30;
+      const boost = Number(els.confusableBoost.value) || 1;
+      codeItems = null;
+      expectedSounds = [];
+
+      if (inputMode === INPUT_MODES.kana) {
+        codeItems = generateJapaneseCode(Number(els.kanaLength.value) || 45, {
+          confusableBoost: boost,
+          kanjiShare: Number(els.kanjiShare.value) || 0,
+        });
+        code = codeItems.map((item) => item.glyph).join('');
+        expectedSounds = itemSounds(codeItems);
+        expected = joinSounds(expectedSounds);
+        renderCodeItems(els.code, codeItems);   // 汉字带 <ruby> 罗马音标注
+      } else {
+        code = generateCode(length, {
+          requireAllClasses: els.requireAllClasses.checked,
+          confusableBoost: boost,
+          shiftChaos: Number(els.shiftChaos.value) || 0,
+        });
+        expected = expectedInputFor(code, inputMode);
+        els.code.textContent = code;             // textContent：码里含 < > & " ' ，不能当 HTML
+      }
+
+      els.code.classList.toggle('long', inputMode !== INPUT_MODES.kana && code.length > 30);
+      els.code.classList.toggle('kana', inputMode === INPUT_MODES.kana);
+      els.lenLabel.textContent = inputMode === INPUT_MODES.kana
+        ? `${codeItems.length} 个（含 ${codeItems.filter((item) => item.kanji).length} 个汉字）`
+        : code.length + ' 位';
+      els.input.value = '';
+      els.input.lang = inputMode === INPUT_MODES.kana ? 'ja' : 'zh-CN';
+      startedAt = 0;
+      els.diffPanel.hidden = true;
+      els.msg.textContent = '';
+      els.msg.className = 'msg';
+
+      // 惰性生成：对象字面量会立刻求值所有值，普通模式下写 `${codeItems.length}` 会直接崩
+      const hintFor = (m) => {
+        if (m === INPUT_MODES.reverse) return '本次为【逆序输入】：验证码照常正序显示，但请从右往左逐个字符输入。';
+        if (m === INPUT_MODES.kana) {
+          return `假名模式（无需日文输入法）：上面 ${codeItems.length} 个字形（汉字上方小字即假名读音），` +
+            `请按读音输入小写罗马音（约 ${expected.length} 个字母）。` +
+            'し→shi/si、ち→chi/ti、つ→tsu/tu、ふ→fu/hu；ん 写 n 或 nn（接元音/y 时写 nn 或加空格，如 んい→nni），也可直接打假名。';
+        }
+        return '';
+      };
+      els.modeHint.hidden = !hintFor(inputMode);
+      els.modeHint.textContent = hintFor(inputMode);
+      els.modeHint.className = 'mode-hint ' + inputMode;
+
+      renderStat();
+      updateCounter();
+      focusInput();
+    }
+
+    function renderStat() {
+      const chars = [...code];
+      const head = `输入方式 <strong>${MODE_LABEL[inputMode]}</strong> · 长度 <strong>${chars.length}</strong>`;
+      if (inputMode === INPUT_MODES.kana) {
+        const kanji = codeItems.filter((item) => item.kanji).length;
+        const kanaItems = codeItems.filter((item) => !item.kanji).map((item) => item.glyph);
+        const hira = kanaItems.filter((ch) => !/[\u30A1-\u30F6]/.test(ch)).length;
+        const kata = kanaItems.length - hira;
+        const confusable = kanaItems.filter((ch) => KANA_CONFUSABLE.includes(ch)).length;
+        els.stat.innerHTML =
+          `${head} · 汉字 <strong>${kanji}</strong> 个 · 假名 平<strong>${hira}</strong>/片<strong>${kata}</strong>` +
+          ` · 易混假名 <strong>${confusable}</strong> 个` +
+          ` · 共 <strong>${expectedSounds.length}</strong> 个音 · 需要敲约 <strong>${expected.length}</strong> 个罗马音字母`;
+        return;
+      }
+      let shifted = 0, toggles = 0, confusable = 0;
+      chars.forEach((ch, i) => {
+        if (isShifted(ch)) shifted++;
+        if (CONFUSABLE_CHARS.includes(ch)) confusable++;
+        if (i > 0 && isShifted(ch) !== isShifted(chars[i - 1])) toggles++;
+      });
+      els.stat.innerHTML =
+        `${head} · 需要按住 Shift 的字符 <strong>${shifted}</strong> 个 · ` +
+        `相邻 Shift 状态切换 <strong>${toggles}</strong> 次（占比 ${((toggles / Math.max(1, chars.length - 1)) * 100).toFixed(0)}%） · ` +
+        `易混字符 <strong>${confusable}</strong> 个`;
+    }
+
+    /** 聚焦输入框但不要滚动页面（小窗口下会把上面的验证码推出视野）。 */
+    function focusInput() {
+      try {
+        els.input.focus({ preventScroll: true });
+      } catch {
+        els.input.focus();
+      }
+    }
+
+    function updateCounter() {
+      if (inputMode === INPUT_MODES.kana) {
+        const n = typedSoundCount(els.input.value);
+        const total = expectedSounds.length;
+        els.counter.textContent = `已输入 ${n} / ${total} 个音`;
+        els.counter.style.color = n === total && total > 0 ? 'var(--ok)' : '';
+        return;
+      }
+      const n = normalizeInput(els.input.value).length;
+      els.counter.textContent = `已输入 ${n} / ${expected.length}`;
+      els.counter.style.color = n === expected.length && n > 0 ? 'var(--ok)' : '';
+    }
+
+    els.input.addEventListener('input', () => {
+      if (!startedAt && els.input.value.length) startedAt = Date.now();
+      if (!composing) updateCounter();   // 输入法组合中不要把罗马字算进去
+    });
+
+    els.input.addEventListener('compositionstart', () => { composing = true; });
+    els.input.addEventListener('compositionend', () => { composing = false; updateCounter(); });
+
+    els.input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      // 输入法转换中按回车是"确认候选"，不能当提交
+      if (e.isComposing || e.keyCode === 229 || composing) return;
+      e.preventDefault();
+      check();
+    });
+
+    const block = (kind) => (e) => {
+      if (els.allowPaste.checked) return;
+      e.preventDefault();
+      els.msg.textContent = kind + '已被禁用（勾上"允许粘贴"可放开）。';
+      els.msg.className = 'msg warn';
+    };
+    els.input.addEventListener('paste', block('粘贴'));
+    els.input.addEventListener('drop', block('拖放'));
+    for (const type of ['copy', 'cut', 'selectstart', 'contextmenu']) {
+      els.code.addEventListener(type, (e) => e.preventDefault());
+    }
+
+    function check() {
+      const typed = els.input.value;
+      const elapsed = startedAt ? (Date.now() - startedAt) / 1000 : 0;
+      // 日语模式比"音序列"（汉字按读音摊平），其他模式比字符；逆序模式比的是倒过来的码
+      const isKana = inputMode === INPUT_MODES.kana;
+      const diff = isKana ? romajiDiffSounds(typed, expectedSounds) : diffCode(typed, expected);
+      renderDiffView(
+        { typed: els.diffTyped, expected: els.diffExpected, summary: els.diffSummary, panel: els.diffPanel },
+        diff,
+        { unit: isKana ? '个音' : '位' },
+      );
+      const isLong = !isKana && expected.length > 30;
+      els.diffTyped.classList.toggle('long', isLong);
+      els.diffExpected.classList.toggle('long', isLong);
+      els.diffTyped.classList.toggle('kana', isKana);
+      els.diffExpected.classList.toggle('kana', isKana);
+
+      const passed = isKana ? romajiMatchesSounds(typed, expectedSounds) : codesMatch(typed, expected);
+      if (passed) {
+        const unit = isKana ? '个音' : '字符';
+        const total = isKana ? expectedSounds.length : expected.length;
+        els.msg.textContent = `通过！用时 ${elapsed.toFixed(1)} 秒（${(total / Math.max(0.1, elapsed)).toFixed(2)} ${unit}/秒）。`;
+        els.msg.className = 'msg ok';
+        return;
+      }
+
+      const unit = isKana ? '个音' : '位';
+      let text = `不通过：共 ${diff.wrongCount} 处不同` +
+        `${diff.lengthMatches ? '' : `（数量 ${diff.inputLength}/${diff.codeLength} ${unit}）`}` +
+        `${elapsed ? ` · 已用时 ${elapsed.toFixed(1)} 秒` : ''}。`;
+      if (inputMode === INPUT_MODES.reverse && normalizeInput(typed) === code) {
+        text += ' 你按正序输入了，本次要求逆序。';
+      }
+      els.msg.textContent = text;
+      els.msg.className = 'msg err';
+    }
+
+    els.form.addEventListener('submit', (e) => { e.preventDefault(); check(); });
+    els.roll.addEventListener('click', roll);
+    els.clear.addEventListener('click', () => {
+      els.input.value = '';
+      startedAt = 0;
+      updateCounter();
+      els.msg.textContent = '';
+      els.msg.className = 'msg';
+      focusInput();
+    });
+    els.diffClose.addEventListener('click', () => { els.diffPanel.hidden = true; });
+    for (const el of [els.length, els.mode, els.shiftChaos, els.confusableBoost, els.kanjiShare, els.kanaLength, els.requireAllClasses]) {
+      el.addEventListener('change', roll);
+    }
+
+    roll();
+    // 支持 ?mode=kana|reverse|normal|random 直接进到某一模式（方便对比与截图）
+    const wanted = new URLSearchParams(location.search).get('mode');
+    if (wanted && [...els.mode.options].some((option) => option.value === wanted)) {
+      els.mode.value = wanted;
+      roll();
+    }
+  </script>
+</body>
+</html>

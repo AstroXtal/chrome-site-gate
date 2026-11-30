@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自律闸门 · 请手敲验证码</title>
+  <link rel="stylesheet" href="challenge.css">
+</head>
+<body>
+  <main class="card" id="card">
+    <header class="head">
+      <div class="badge" id="badge">闸门已上锁</div>
+      <h1 id="title">进入前请手敲验证码</h1>
+      <p class="target">目标站点：<strong id="target">识别中…</strong></p>
+    </header>
+
+    <section class="lock-banner" id="lockBanner" hidden>
+      <div class="lock-line">
+        <span class="lock-label">封锁倒计时</span>
+        <span class="lock-countdown" id="lockCountdown">--:--</span>
+      </div>
+      <p class="lock-sub" id="lockSub"></p>
+    </section>
+
+    <section class="code-panel">
+      <p class="mode-hint" id="modeHint" hidden></p>
+      <div class="code" id="code" aria-label="需要输入的验证码" tabindex="0">…</div>
+      <div class="code-meta">
+        <span id="lenLabel">— 位</span>
+        <span class="sep">·</span>
+        <span id="codeHint">区分大小写 · 含字母、数字与符号</span>
+        <span class="sep">·</span>
+        <span id="codeState" class="code-state"></span>
+      </div>
+    </section>
+
+    <section class="diff-panel" id="diffPanel" hidden>
+      <div class="diff-head">
+        <strong>上一次输入比对</strong>
+        <span id="diffSummary" class="diff-summary"></span>
+        <button type="button" id="diffClose" class="ghost">关闭</button>
+      </div>
+      <p class="diff-note" id="diffNote">
+        旧验证码<strong>已作废</strong>，以下仅用于对照出错位置：
+      </p>
+      <div class="diff-label">你输入的（<span class="legend legend-wrong">红</span> = 错误，
+        <span class="legend legend-missing">虚线</span> = 漏输）</div>
+      <div class="diff-row" id="diffTyped" aria-label="你输入的逐位比对"></div>
+      <div class="diff-label">正确内容（仅显示出错位置）</div>
+      <div class="diff-row" id="diffExpected" aria-label="正确内容"></div>
+    </section>
+
+    <form id="form" autocomplete="off" novalidate>
+      <label class="sr-only" for="input">验证码输入框</label>
+      <textarea id="input" rows="2" inputmode="text" autocomplete="off" autocapitalize="off"
+                autocorrect="off" spellcheck="false" wrap="soft"
+                placeholder="请对照上方逐字输入"></textarea>
+      <div class="counter"><span id="counter">已输入 0 / 0</span></div>
+      <button id="submit" type="submit">验证并进入</button>
+    </form>
+
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
+
+    <details class="notes">
+      <summary>使用说明</summary>
+      <ul>
+        <li>每次验证仅放行当前这一次访问；刷新页面或站内切换页面后会重新上锁。</li>
+        <li>默认禁止复制、粘贴与拖放，请对照屏幕手动输入；符号包含 <code>"</code> <code>'</code> <code>&lt;</code> <code>&gt;</code> <code>{</code> <code>}</code>。</li>
+        <li>输错后当前验证码会立即作废，展示出错位置并在短暂冷却后自动换新。</li>
+        <li>短时间内访问超限会进入封锁状态：等待倒计时结束自动解封，或输对长验证码立即解封。</li>
+      </ul>
+    </details>
+
+    <p class="build" id="build"></p>
+  </main>
+
+  <script type="module" src="challenge.js"></script>
+</body>
+</html>

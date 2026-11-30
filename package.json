@@ -1,0 +1,10 @@
+{
+  "name": "chrome-site-gate",
+  "version": "0.11.0",
+  "private": true,
+  "type": "module",
+  "description": "自律闸门 · Site Gate：Chrome 专注拦截扩展，访问指定网站前需手敲随机验证码，支持频率封锁与自适应难度（纯本地运行）",
+  "scripts": {
+    "test": "node test/run.mjs && node test/sw.test.mjs"
+  }
+}

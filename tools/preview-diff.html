@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>自律闸门 · 验证页离线预览</title>
+  <!-- 开发用工具页：不参与扩展运行，只为肉眼检查验证页的各种状态。
+       复用验证页的真实 CSS 和真实的 diffCode / renderDiffView / generateCode。
+       需要经 HTTP 打开（file:// 下 ES module 会被 CORS 拦住）：
+         python -m http.server 8781
+         http://127.0.0.1:8781/tools/preview-diff.html            # 全部样例
+         http://127.0.0.1:8781/tools/preview-diff.html?only=locked # 只看封锁态
+  -->
+  <link rel="stylesheet" href="../challenge/challenge.css">
+  <style>
+    body { display: block; padding: 28px 16px 60px; }
+    .preview-caption { max-width: 720px; margin: 0 auto 8px; color: var(--muted); font-size: 13px; }
+    .card { margin: 0 auto 26px; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <template id="tpl">
+    <div>
+      <p class="preview-caption"></p>
+      <main class="card">
+        <header class="head">
+          <div class="badge">闸门已上锁</div>
+          <h1>进入前请手敲验证码</h1>
+          <p class="target">目标站点：<strong>www.bilibili.com</strong></p>
+        </header>
+
+        <section class="lock-banner" hidden>
+          <div class="lock-line">
+            <span class="lock-label">封锁倒计时</span>
+            <span class="lock-countdown">14:59</span>
+          </div>
+          <p class="lock-sub">
+            30 分钟窗口内已访问 11 次（上限 10 次）· 等满 15 分钟自动解封，或一次性敲对 180 位验证码立即解封并进入
+          </p>
+        </section>
+
+        <section class="code-panel">
+          <div class="code"></div>
+          <div class="code-meta">
+            <span class="pv-len">30 位</span>
+            <span class="sep">·</span>
+            <span>含小写字母、大写字母、数字与符号</span>
+            <span class="sep">·</span>
+            <span class="code-state">已作废 · 1.4 秒后换新码</span>
+          </div>
+        </section>
+
+        <section class="diff-panel">
+          <div class="diff-head">
+            <strong>上一次输入比对</strong>
+            <span class="diff-summary"></span>
+            <button type="button" class="ghost">关闭</button>
+          </div>
+          <p class="diff-note">
+            该验证码<strong>已作废并更换</strong>，下面的比对结果只用于回顾你敲错了哪几个字符。
+          </p>
+          <div class="diff-label">你输入的（<span class="legend legend-wrong">红</span> = 与正确字符不同，
+            <span class="legend legend-missing">虚线</span> = 少输）</div>
+          <div class="diff-row pv-typed"></div>
+          <div class="diff-label">正确字符（只显示有出入的位置）</div>
+          <div class="diff-row pv-expected"></div>
+        </section>
+
+        <form onsubmit="return false" autocomplete="off">
+          <textarea rows="2" placeholder="请对照上方逐字输入" disabled></textarea>
+          <div class="counter"><span class="pv-counter">已输入 0 / 30</span></div>
+          <button type="submit" class="pv-submit" disabled>验证并进入</button>
+        </form>
+
+        <p class="msg err"></p>
+      </main>
+    </div>
+  </template>
+
+  <script type="module">
+    import { diffCode, generateCode } from '../shared/codegen.js';
+    import { renderDiffView } from '../shared/diffview.js';
+
+    const CODE = 'k7#PmZ"e4L:9t!wQ2x&V8_Nr5+Y6sJ'; // 30 位固定样例，便于肉眼对照
+    const LONG = generateCode(180);                    // 180 位真码，用真生成器
+    const mutate = (code, changes) => {
+      const arr = [...code];
+      for (const [i, ch] of Object.entries(changes)) arr[Number(i)] = ch;
+      return arr.join('');
+    };
+
+    const samples = [
+      {
+        key: 'normal',
+        caption: '样例 1：敲错 4 处（Z/z 大小写、L/l 易混、: 敲成 ;、x/X 大小写）',
+        code: CODE,
+        typed: mutate(CODE, { 6: 'z', 9: 'l', 10: ';', 18: 'X' }),
+        failCount: 1,
+      },
+      {
+        key: 'normal',
+        caption: '样例 2：少输 3 位（末位画红色虚线框）',
+        code: CODE,
+        typed: CODE.slice(0, 27),
+        failCount: 1,
+      },
+      {
+        key: 'normal',
+        caption: '样例 3：多输 2 位（多出来的格子标黄）',
+        code: CODE,
+        typed: CODE + 'Zz',
+        failCount: 1,
+      },
+      {
+        key: 'normal',
+        caption: '样例 4：一个字都没输就点了提交（全 missing）',
+        code: CODE,
+        typed: '',
+        failCount: 1,
+      },
+      {
+        key: 'locked',
+        caption: '样例 5（封锁态）：访问超限 → 15 分钟倒计时 + 180 位长验证码；这里演示长码敲错 3 处',
+        code: LONG,
+        typed: mutate(LONG, { 4: 'x', 60: '#', 150: 'O' }),
+        failCount: 2,
+        locked: true,
+      },
+    ];
+
+    const only = new URLSearchParams(location.search).get('only');
+    const app = document.getElementById('app');
+    const tpl = document.getElementById('tpl');
+
+    for (const sample of samples) {
+      if (only && only !== sample.key) continue;
+
+      const node = tpl.content.cloneNode(true);
+      const isLong = sample.code.length > CODE.length;
+
+      node.querySelector('.preview-caption').textContent = sample.caption;
+      node.querySelector('.code').textContent = sample.code;
+      node.querySelector('.code').classList.toggle('long', isLong);
+      node.querySelector('.pv-len').textContent = sample.code.length + ' 位';
+      node.querySelector('.lock-banner').hidden = !sample.locked;
+      node.querySelector('textarea').rows = isLong ? 4 : 2;
+      node.querySelector('textarea').placeholder = `请对照上方逐字输入 ${sample.code.length} 位验证码`;
+      node.querySelector('.pv-counter').textContent = `已输入 0 / ${sample.code.length}`;
+      node.querySelector('.pv-submit').textContent = sample.locked
+        ? `输入 ${sample.code.length} 位验证码，立即解封并进入`
+        : '验证并进入';
+      if (sample.locked) {
+        node.querySelector('.badge').textContent = '访问超限已封锁';
+        node.querySelector('h1').textContent = '本站已封锁，先解封再进入';
+      }
+
+      const diff = diffCode(sample.typed, sample.code);
+      renderDiffView(
+        {
+          typed: node.querySelector('.pv-typed'),
+          expected: node.querySelector('.pv-expected'),
+          summary: node.querySelector('.diff-summary'),
+        },
+        diff,
+      );
+      if (isLong) {
+        node.querySelector('.pv-typed').classList.add('long');
+        node.querySelector('.pv-expected').classList.add('long');
+      }
+
+      // 与 challenge.js 里 applyCooldown() 的文案保持同一套拼装逻辑
+      const bits = [`共 ${diff.wrongCount} 处不同`];
+      if (!diff.lengthMatches) bits.unshift(`长度不对（${diff.inputLength} / ${diff.codeLength} 位）`);
+      if (diff.wrongCount > 0 && diff.wrongCount <= 12) bits.push('第 ' + diff.wrongPositions.join('、') + ' 位');
+      node.querySelector('.msg').textContent =
+        `验证码不正确（第 ${sample.failCount} 次）· ${bits.join(' · ')} · 验证码已作废并更换`;
+      app.appendChild(node);
+    }
+  </script>
+</body>
+</html>

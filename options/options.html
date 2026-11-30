@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>自律闸门 · 设置</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>自律闸门 · 设置</h1>
+    <p class="lead">所有配置仅保存在本地浏览器，不联网、不上传。修改后点击「保存」立即生效。</p>
+
+    <form id="form">
+      <section class="block">
+        <h2>受管网站</h2>
+        <p class="hint">每行填写一个主域名，自动覆盖全部子域名（如 <code>bilibili.com</code> 同时拦截
+          <code>www</code>、<code>m</code>、<code>live</code> 等）。</p>
+        <textarea id="sites" rows="4" spellcheck="false" placeholder="bilibili.com"></textarea>
+        <p class="hint" id="permHint">保存新增域名时，Chrome 会弹出权限确认框，请点击「允许」使拦截生效。</p>
+      </section>
+
+      <section class="block">
+        <h2>验证码与难度</h2>
+        <div class="row">
+          <label for="codeLength">普通验证码长度（位）</label>
+          <input id="codeLength" type="number" min="8" max="64" step="1">
+          <span class="hint">默认 30（范围 8–64）</span>
+        </div>
+        <label class="check"><input id="requireAllClasses" type="checkbox"> 必须同时包含小写、大写、数字与符号</label>
+        <label class="check"><input id="excludeAmbiguous" type="checkbox"> 排除易混字符 <code>0 O o I l 1</code></label>
+        <label class="check"><input id="allowPaste" type="checkbox"> 允许粘贴（不推荐，开启后约束力会大幅下降）</label>
+        <div class="row">
+          <label for="shiftChaos">Shift 切换强度（0–1）</label>
+          <input id="shiftChaos" type="number" min="0" max="1" step="0.05">
+          <span class="hint">默认 0.65。越高越常在「按 Shift / 不按 Shift」间切换，0 = 关闭。</span>
+        </div>
+        <div class="row">
+          <label for="confusableBoost">易混字符权重（1–5）</label>
+          <input id="confusableBoost" type="number" min="1" max="5" step="1">
+          <span class="hint">默认 2。提高 <code>0 O o 1 I l 5 S 2 Z ' " ; : _</code> 的出现频率，1 = 关闭。</span>
+        </div>
+        <div class="row">
+          <label for="modeKanaShare">日语假名占比（%）</label>
+          <input id="modeKanaShare" type="number" min="0" max="100" step="1">
+          <span class="hint">默认 33。显示假名与带假名注音的汉字，输入罗马音即可（无需日文输入法），0 = 关闭。</span>
+        </div>
+        <div class="row">
+          <label for="kanaLength">日语条目上限</label>
+          <input id="kanaLength" type="number" min="8" max="128" step="1">
+          <span class="hint">默认 45。系统会根据你的实际输入耗时自动缩短长度，与普通模式保持接近。</span>
+        </div>
+        <div class="row">
+          <label for="kanjiShare">汉字占比（%）</label>
+          <input id="kanjiShare" type="number" min="0" max="100" step="5">
+          <span class="hint">默认 30。汉字上方小字为其假名读音，转为罗马音输入即可（0 = 纯假名）。</span>
+        </div>
+        <div class="row">
+          <label for="modeReverseShare">逆序输入占比（%）</label>
+          <input id="modeReverseShare" type="number" min="0" max="100" step="1">
+          <span class="hint">默认 33。正序显示验证码，需从右往左输入，0 = 关闭。</span>
+        </div>
+        <p class="hint">其余份额为正常输入，当前占比 <strong id="modeNormalShare">34</strong>%（封锁解封长码固定为正常输入）。</p>
+        <div class="preview">
+          <div class="preview-label">当前字符集</div>
+          <div class="preview-body" id="charset"></div>
+        </div>
+        <div class="preview">
+          <div class="preview-label">
+            <span id="sampleTitle">当前设置示例</span>
+            <button type="button" id="resample" class="link">换一个</button>
+          </div>
+          <div class="preview-body sample" id="sample"></div>
+          <div class="preview-label" id="sampleMode"></div>
+          <div class="preview-label" id="sampleStat"></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>放行与重锁</h2>
+        <div class="row">
+          <label for="jitterMs">跳转缓冲时间（毫秒）</label>
+          <input id="jitterMs" type="number" min="0" max="15000" step="500">
+          <span class="hint">默认 3000。放行后短暂保留通行状态以完成站内跳转；若出现连续弹验证可调大。</span>
+        </div>
+        <label class="check"><input id="spaGuard" type="checkbox"> 站内切换页面也重新验证（推荐开启）</label>
+        <p class="hint">开启后，在视频站首页点击具体内容等站内跳转也会重新触发验证。</p>
+        <div class="row">
+          <label for="patrolMinutes">定时重锁（分钟，0 = 关闭）</label>
+          <input id="patrolMinutes" type="number" min="0" max="240" step="1">
+          <span class="hint">按间隔刷新当前受管标签页并重新上锁，适合限制单页无限刷。</span>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>访问频率封锁</h2>
+        <p class="hint">同一主域名在统计窗口内访问超过上限后进入封锁：需等满封锁时长，或输对长验证码立即解封。</p>
+        <label class="check"><input id="rateEnabled" type="checkbox"> 启用频率封锁</label>
+        <div class="row">
+          <label for="rateWindowMinutes">统计窗口（分钟）</label>
+          <input id="rateWindowMinutes" type="number" min="1" max="1440" step="1">
+          <span class="hint">默认 30（滑动窗口）</span>
+        </div>
+        <div class="row">
+          <label for="rateMaxVisits">窗口内允许访问次数</label>
+          <input id="rateMaxVisits" type="number" min="1" max="500" step="1">
+          <span class="hint">默认 10（超过上限即进入封锁）</span>
+        </div>
+        <div class="row">
+          <label for="rateLockMinutes">封锁时长（分钟）</label>
+          <input id="rateLockMinutes" type="number" min="1" max="1440" step="1">
+          <span class="hint">默认 15（最少 1 分钟，倒计时结束自动解封）</span>
+        </div>
+        <div class="row">
+          <label for="lockCodeLength">解封长验证码长度（位）</label>
+          <input id="lockCodeLength" type="number" min="8" max="512" step="1">
+          <span class="hint">默认 180（输对后立即解封并清零计数）</span>
+        </div>
+        <p class="hint">封锁状态保存在本地，重启浏览器不会解除；解封后访问计数清零。</p>
+      </section>
+
+      <div class="actions">
+        <button type="submit" class="primary">保存</button>
+        <button type="button" id="reset">恢复默认</button>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+      </div>
+    </form>
+
+    <section class="block">
+      <h2>使用提示</h2>
+      <ul class="limits">
+        <li>本扩展用于辅助专注与打断习惯性刷站；在 <code>chrome://extensions</code> 中停用扩展、使用无痕窗口或切换设备均可绕过。</li>
+        <li>如需无痕窗口也启用拦截，可在扩展详情页打开「在无痕模式下启用」。</li>
+        <li>若需要强制屏蔽，建议搭配系统 hosts、DNS 过滤或路由器规则共同使用。</li>
+      </ul>
+    </section>
+  </main>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

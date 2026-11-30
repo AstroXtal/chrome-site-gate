@@ -1,0 +1,350 @@
+:root {
+  --bg: #10131a;
+  --bg-soft: #171b25;
+  --line: #262c3a;
+  --fg: #e8ecf4;
+  --muted: #8b94a7;
+  --accent: #fb7299;
+  --ok: #3ddc97;
+  --err: #ff6b6b;
+  --warn: #ffc857;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: radial-gradient(1200px 600px at 50% -10%, #1d2230 0%, var(--bg) 60%);
+  color: var(--fg);
+  font: 15px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+.card {
+  width: 100%;
+  max-width: 720px;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 28px 28px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+}
+
+.head { text-align: center; margin-bottom: 20px; }
+
+.badge {
+  display: inline-block;
+  font-size: 12px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid rgba(251, 114, 153, .45);
+  background: rgba(251, 114, 153, .1);
+  border-radius: 999px;
+  padding: 3px 12px;
+  margin-bottom: 10px;
+}
+
+h1 { font-size: 22px; margin: 0 0 6px; font-weight: 650; }
+
+.target { margin: 0; color: var(--muted); font-size: 14px; }
+.target strong { color: var(--fg); font-weight: 600; }
+
+.code-panel {
+  background: #0c0f16;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 16px 12px;
+  margin-bottom: 18px;
+}
+
+/* 30 位验证码：等宽 + 大字距，窄屏自动换行；禁止选中，避免"选中即复制" */
+.code {
+  font-family: "Cascadia Mono", Consolas, "Courier New", ui-monospace, monospace;
+  font-size: clamp(18px, 3.4vw, 27px);
+  font-weight: 600;
+  line-height: 1.55;
+  letter-spacing: .14em;
+  text-align: center;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  color: #fff;
+  text-shadow: 0 0 22px rgba(251, 114, 153, .35);
+  outline: none;
+}
+
+.code-meta {
+  margin-top: 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.code-meta .sep { margin: 0 8px; }
+
+form { display: block; }
+
+input[type="text"], textarea {
+  width: 100%;
+  padding: 13px 14px;
+  font-family: "Cascadia Mono", Consolas, "Courier New", ui-monospace, monospace;
+  font-size: 16px;
+  letter-spacing: .08em;
+  line-height: 1.6;
+  color: var(--fg);
+  background: #0c0f16;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+}
+textarea {
+  display: block;
+  resize: vertical;
+  min-height: 62px;
+  max-height: 260px;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+input[type="text"]:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(251, 114, 153, .16); }
+input[type="text"]:disabled, textarea:disabled { opacity: .55; }
+
+.counter { text-align: right; color: var(--muted); font-size: 12px; margin: 6px 2px 12px; }
+
+button {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 15px;
+  font-weight: 650;
+  color: #17110f;
+  background: var(--accent);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.06); }
+button:disabled { opacity: .55; cursor: default; }
+
+.msg { min-height: 22px; margin: 12px 0 0; font-size: 14px; color: var(--muted); text-align: center; }
+.msg.ok { color: var(--ok); }
+.msg.err { color: var(--err); }
+.msg.warn { color: var(--warn); }
+
+.notes { margin-top: 16px; color: var(--muted); font-size: 13px; }
+.notes summary { cursor: pointer; color: var(--fg); }
+.notes ul { margin: 10px 0 0; padding-left: 20px; }
+.notes li { margin-bottom: 5px; }
+.notes code {
+  font-family: Consolas, monospace;
+  background: #0c0f16;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+/* ---- 封锁态（访问频率超限） ---- */
+.lock-banner {
+  border: 1px solid rgba(255, 107, 107, .5);
+  background: linear-gradient(180deg, rgba(255, 107, 107, .14), rgba(255, 107, 107, .04));
+  border-radius: 12px;
+  padding: 16px 16px 14px;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.lock-line { display: flex; align-items: baseline; justify-content: center; gap: 14px; }
+
+.lock-label { color: var(--muted); font-size: 12.5px; letter-spacing: .1em; }
+
+.lock-countdown {
+  font-family: "Cascadia Mono", Consolas, "Courier New", ui-monospace, monospace;
+  font-size: 42px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--err);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+}
+
+.lock-sub { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+
+/* 180 位长验证码：缩小字号，让整块排成整齐的几行 */
+.code.long {
+  font-size: clamp(11px, 1.9vw, 15px);
+  letter-spacing: .1em;
+  line-height: 1.9;
+  text-shadow: none;
+}
+
+.diff-row.long .cell {
+  width: 1.4em;
+  min-width: 1.4em;
+  font-size: 12px;
+}
+
+/* 输入方式提示条：逆序 / 假名 必须先让用户知道规则 */
+.mode-hint {
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: center;
+  border: 1px solid var(--line);
+  background: rgba(127, 127, 127, .08);
+  color: var(--fg);
+}
+.mode-hint.reverse { border-color: rgba(255, 200, 87, .6); background: rgba(255, 200, 87, .12); color: var(--warn); }
+.mode-hint.kana { border-color: rgba(120, 180, 255, .55); background: rgba(120, 180, 255, .12); color: #7ab4ff; }
+
+/* 假名模式：方块字要换字体，字号收一点才排得下一行 */
+.code.kana {
+  font-family: "Yu Gothic UI", "Meiryo", "MS PGothic", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Microsoft YaHei", sans-serif;
+  font-size: clamp(16px, 2.7vw, 21px);
+  letter-spacing: .12em;
+  font-weight: 600;
+  line-height: 2.3; /* 给汉字的罗马音注解留出上方空间 */
+}
+
+/* 带读音的汉字：<ruby>汉字<rt>假名注音</rt></ruby> */
+.code ruby { ruby-position: over; }
+.code rt {
+  font-family: "Yu Gothic UI", "Meiryo", "MS PGothic", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Microsoft YaHei", sans-serif;
+  font-size: .5em; /* 假名注音比罗马音需要更大一点才看得清 */
+  font-weight: 500;
+  letter-spacing: .04em;
+  color: var(--muted);
+  line-height: 1.15;
+}
+
+.diff-row.kana .cell {
+  font-family: "Yu Gothic UI", "Meiryo", "MS PGothic", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+    "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+}
+
+/* ---- 失败后的逐位比对面板 ---- */
+.code-state { color: var(--err); }
+
+.code.dead {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  opacity: .38;
+  text-shadow: none;
+}
+
+.diff-panel {
+  border: 1px solid rgba(255, 107, 107, .45);
+  background: rgba(255, 107, 107, .07);
+  border-radius: 12px;
+  padding: 14px 12px;
+  margin-bottom: 18px;
+}
+
+.diff-head { display: flex; align-items: center; gap: 10px; }
+.diff-summary { color: var(--err); font-size: 12.5px; }
+
+.diff-head .ghost {
+  margin-left: auto;
+  width: auto;
+  padding: 3px 12px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+}
+.diff-head .ghost:hover { color: var(--fg); }
+
+.diff-note { margin: 6px 0 12px; color: var(--muted); font-size: 12.5px; }
+.diff-note strong { color: var(--err); }
+
+.diff-label { color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+
+/* 两行格子必须逐个对齐：同样的格子宽度 + 同样的 gap + 同样的容器宽度，
+   即使换行，两行的断点也完全一致。
+   尺寸按"30 格正好排一行"反推：卡片内容宽 664 - 面板内边距 24 - 边框 2 = 638，
+   30 × 1.25em(20px) + 29 × 1px = 629 < 638。 */
+.diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin-bottom: 12px;
+  font-family: "Cascadia Mono", Consolas, "Courier New", ui-monospace, monospace;
+}
+
+.cell {
+  width: 1.25em;
+  min-width: 1.25em;
+  text-align: center;
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.cell.ok { color: var(--fg); opacity: .7; }
+.cell.wrong {
+  color: var(--err);
+  font-weight: 700;
+  background: rgba(255, 107, 107, .2);
+  box-shadow: inset 0 -2px 0 var(--err);
+}
+.cell.missing {
+  color: var(--err);
+  border: 1px dashed var(--err);
+  background: rgba(255, 107, 107, .08);
+}
+.cell.extra { color: var(--warn); background: rgba(255, 200, 87, .16); }
+.cell.hint { color: var(--ok); font-weight: 700; }
+.cell.blank { color: var(--muted); opacity: .35; }
+
+.legend-wrong, .legend-missing { color: var(--err); }
+
+.build {
+  margin: 14px 0 0;
+  text-align: right;
+  color: var(--muted);
+  font-size: 11.5px;
+  opacity: .75;
+}
+
+.shake { animation: shake .38s cubic-bezier(.36, .07, .19, .97) both; }
+@keyframes shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-7px); }
+  40%, 60% { transform: translateX(7px); }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f5f8;
+    --bg-soft: #ffffff;
+    --line: #e2e5ec;
+    --fg: #1b2030;
+    --muted: #6b7385;
+  }
+  html, body { background: radial-gradient(1200px 600px at 50% -10%, #ffe9f0 0%, var(--bg) 60%); }
+  .code-panel { background: #fbfbfd; }
+  .code { color: #17110f; text-shadow: none; }
+  input[type="text"], textarea { background: #fbfbfd; }
+}
